@@ -23,6 +23,8 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "_site").resolve()
 
 # sha256("ciname:" + passcode)
 PASS_HASH = "9993c5b7e7731ca68dd5a940d9bf5c2959a9f6fd253ad41748121d868bcf8348"
+# sha256("ciname-link:" + word): anikku.pages.dev/<word> opens without the passcode (see gate.html)
+LINK_HASH = "c2f9cdd66578af81941c4ad45a2f11c4b75ecca1c96c20a01b4e14626fcac98b"
 
 
 def run(*args):
@@ -45,7 +47,7 @@ run(ROOT / "ciname" / "tools" / "inline_launcher.py", OUT)
 (OUT / "launcher.html").rename(OUT / "index.html")
 
 logo = "data:image/png;base64," + base64.b64encode((ROOT / "ciname" / "Launcher" / "ciname.png").read_bytes()).decode()
-gate = (ROOT / "site" / "gate.html").read_text(encoding="utf-8").replace("{{HASH}}", PASS_HASH).replace("{{LOGO}}", logo)
+gate = (ROOT / "site" / "gate.html").read_text(encoding="utf-8").replace("{{HASH}}", PASS_HASH).replace("{{LINK_HASH}}", LINK_HASH).replace("{{LOGO}}", logo)
 head = f'<script>window.CINAME_WEB = true;</script>\n<link rel="icon" type="image/png" href="{logo}">\n{gate}\n'
 inject(OUT / "index.html", head)
 inject(OUT / "anikku" / "index.html", head)

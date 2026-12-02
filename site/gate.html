@@ -34,14 +34,15 @@
 </style>
 <script>
   (() => {
-    const HASH = '{{HASH}}', KEY = 'ciname.gate', LEN = 6;
-    // unlocked for this tab only (sessionStorage), and a refresh always locks it again
+    const HASH = '{{HASH}}', LINK_HASH = '{{LINK_HASH}}', KEY = 'ciname.gate', FREE = 'ciname.free', LEN = 6;
+    // unlocked for this tab only (sessionStorage), and a refresh always locks it again;
+    // the secret link (below) unlocks the tab until it is closed, refreshes included
     let ok = false;
     try {
       localStorage.removeItem(KEY);                       // from when an unlock was remembered for good
       const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
       if (nav && nav.type === 'reload') sessionStorage.removeItem(KEY);
-      ok = sessionStorage.getItem(KEY) === HASH;
+      ok = sessionStorage.getItem(KEY) === HASH || sessionStorage.getItem(FREE) === LINK_HASH;
     } catch (e) { /* storage blocked: ask every time */ }
     if (ok) return;
     document.documentElement.classList.add('ciname-locked');
@@ -85,6 +86,17 @@
       });
       setTimeout(() => input.focus(), 50);            // desktop browsers type straight away; phones tap the dots
     };
-    if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
+    // Secret link: anikku.pages.dev/<word> skips the passcode. Only the word's hash is in the repo.
+    // Cloudflare Pages answers an unknown path with the picker (no 404.html), so this page sees the word.
+    const word = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    (async () => {
+      if (word && await sha('ciname-link:' + word) === LINK_HASH) {
+        try { sessionStorage.setItem(FREE, LINK_HASH); } catch (e) { /* this page only */ }
+        history.replaceState(null, '', '/');              // so the picker's relative links still work
+        document.documentElement.classList.remove('ciname-locked');
+        return;
+      }
+      if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
+    })();
   })();
 </script>
