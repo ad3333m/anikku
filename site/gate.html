@@ -31,35 +31,60 @@
   #ciname-gate input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0;
     font-size: 16px; color: transparent; background: transparent; caret-color: transparent; }
   #ciname-gate .hint { font-size: 13px; font-weight: 500; color: rgba(244, 244, 246, .45); }
+  /* the secret link's "which device?" question */
+  #ciname-gate .pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  #ciname-gate .pick button { font: inherit; font-size: 17px; font-weight: 700; color: #f4f4f6; min-width: 210px; padding: 16px 26px;
+    border: 0; border-radius: 999px; cursor: pointer; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+  #ciname-gate .pick button:hover, #ciname-gate .pick button:focus-visible { outline: none; color: #160c02; background: linear-gradient(135deg, #ffd640, #ff7a1a); }
+
+  /* Lite mode, picked on the secret link for the modded Switch's Firefox: no blur, motion or soft shadows,
+     which its GPU can't keep up with (the same trade Ciname TV makes, plus no animation at all) */
+  html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+  /* glass with no blur behind it needs a solid backing to stay readable */
+  html.lite body.scrolled #topbar, html.lite body:not([data-route="home"]):not([data-route="anime"]) #topbar { background: rgba(8, 8, 11, .94); }
+  html.lite .tabs { background: rgba(5, 5, 7, .96); }
+  html.lite .btn.glass, html.lite .tag, html.lite .series-facts, html.lite .tags b { background: rgba(40, 40, 48, .82); }
+  html.lite .hero-slide img, html.lite .series-art img { transform: none; }
+  html.lite .aurora i { filter: none; }
 </style>
 <script>
   (() => {
-    const HASH = '{{HASH}}', LINK_HASH = '{{LINK_HASH}}', KEY = 'ciname.gate', FREE = 'ciname.free', LEN = 6;
+    const HASH = '{{HASH}}', LINK_HASH = '{{LINK_HASH}}', KEY = 'ciname.gate', FREE = 'ciname.free', LITE = 'ciname.lite', LEN = 6;
     // unlocked for this tab only (sessionStorage), and a refresh always locks it again;
     // the secret link (below) unlocks the tab until it is closed, refreshes included
     let ok = false;
     try {
+      if (sessionStorage.getItem(LITE)) document.documentElement.classList.add('lite');
       localStorage.removeItem(KEY);                       // from when an unlock was remembered for good
       const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
       if (nav && nav.type === 'reload') sessionStorage.removeItem(KEY);
       ok = sessionStorage.getItem(KEY) === HASH || sessionStorage.getItem(FREE) === LINK_HASH;
     } catch (e) { /* storage blocked: ask every time */ }
-    if (ok) return;
-    document.documentElement.classList.add('ciname-locked');
+    if (!ok) document.documentElement.classList.add('ciname-locked');
 
     const sha = async text => {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
       return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     };
 
-    const build = () => {
+    const overlay = html => {
       const gate = document.createElement('div');
       gate.id = 'ciname-gate';
-      gate.innerHTML = '<div class="brand"><img alt="" src="{{LOGO}}"><span>Ciname</span></div>' +
-        '<p>Enter the passcode</p><label class="code"><div class="dots">' + '<i></i>'.repeat(LEN) + '</div>' +
-        '<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="' + LEN + '" autocomplete="off" ' +
-        'autocorrect="off" spellcheck="false" aria-label="Passcode"></label><span class="hint">Tap the dots to type</span>';
+      gate.innerHTML = '<div class="brand"><img alt="" src="{{LOGO}}"><span>Ciname</span></div>' + html;
       document.body.appendChild(gate);
+      return gate;
+    };
+    const open = gate => {
+      gate.classList.add('open');
+      document.documentElement.classList.remove('ciname-locked');
+      setTimeout(() => gate.remove(), 400);
+    };
+
+    const build = () => {
+      const gate = overlay('<p>Enter the passcode</p><label class="code"><div class="dots">' + '<i></i>'.repeat(LEN) + '</div>' +
+        '<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="' + LEN + '" autocomplete="off" ' +
+        'autocorrect="off" spellcheck="false" aria-label="Passcode"></label><span class="hint">Tap the dots to type</span>');
       const dots = gate.querySelectorAll('.dots i'), dotsBox = gate.querySelector('.dots');
       const input = gate.querySelector('input');
       let code = '', busy = false;
@@ -69,9 +94,7 @@
         if (await sha('ciname:' + code) === HASH) {
           try { sessionStorage.setItem(KEY, HASH); } catch (e) { /* this page only */ }
           input.blur();                                   // put the keyboard away
-          gate.classList.add('open');
-          document.documentElement.classList.remove('ciname-locked');
-          setTimeout(() => gate.remove(), 400);
+          open(gate);
           return;
         }
         dotsBox.classList.add('bad');
@@ -86,17 +109,30 @@
       });
       setTimeout(() => input.focus(), 50);            // desktop browsers type straight away; phones tap the dots
     };
-    // Secret link: anikku.pages.dev/<word> skips the passcode. Only the word's hash is in the repo.
-    // Cloudflare Pages answers an unknown path with the picker (no 404.html), so this page sees the word.
+    // Secret link: anikku.pages.dev/<word> skips the passcode and asks which device this is; "Modded Switch"
+    // turns on lite mode for the tab. Only the word's hash is in the repo. Cloudflare Pages answers an
+    // unknown path with the picker (no 404.html), so this page sees the word.
+    const choose = () => {
+      const gate = overlay('<p>Which device is this?</p><div class="pick">' +
+        '<button type="button">Normal device</button><button type="button" data-lite="1">Modded Switch</button></div>');
+      gate.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        const lite = !!b.dataset.lite;
+        try {
+          sessionStorage.setItem(FREE, LINK_HASH);
+          if (lite) sessionStorage.setItem(LITE, '1'); else sessionStorage.removeItem(LITE);
+        } catch (e) { /* this page only */ }
+        document.documentElement.classList.toggle('lite', lite);
+        history.replaceState(null, '', '/');              // so the picker's relative links still work
+        open(gate);
+      }));
+    };
     const word = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
     (async () => {
-      if (word && await sha('ciname-link:' + word) === LINK_HASH) {
-        try { sessionStorage.setItem(FREE, LINK_HASH); } catch (e) { /* this page only */ }
-        history.replaceState(null, '', '/');              // so the picker's relative links still work
-        document.documentElement.classList.remove('ciname-locked');
-        return;
-      }
-      if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
+      const link = word && await sha('ciname-link:' + word) === LINK_HASH;
+      if (ok && !link) return;                            // already unlocked; the link asks again so a pick can change
+      document.documentElement.classList.add('ciname-locked');
+      const show = link ? choose : build;
+      if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
     })();
   })();
 </script>
