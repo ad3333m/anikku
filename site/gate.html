@@ -39,13 +39,14 @@
 
   /* Lite mode, picked on the secret link for the modded Switch's Firefox: no blur, motion or soft shadows,
      which its GPU can't keep up with (the same trade Ciname TV makes, plus no animation at all) */
-  html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important;
+  /* animations jump straight to their end (not "none": the picker's cards start invisible and animate in) */
+  html.lite *, html.lite *::before, html.lite *::after { animation-duration: 0s !important; animation-delay: 0s !important;
+    animation-iteration-count: 1 !important; transition: none !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
   /* glass with no blur behind it needs a solid backing to stay readable */
   html.lite body.scrolled #topbar, html.lite body:not([data-route="home"]):not([data-route="anime"]) #topbar { background: rgba(8, 8, 11, .94); }
   html.lite .tabs { background: rgba(5, 5, 7, .96); }
   html.lite .btn.glass, html.lite .tag, html.lite .series-facts, html.lite .tags b { background: rgba(40, 40, 48, .82); }
-  html.lite .hero-slide img, html.lite .series-art img { transform: none; }
   html.lite .aurora i { filter: none; }
 </style>
 <script>
